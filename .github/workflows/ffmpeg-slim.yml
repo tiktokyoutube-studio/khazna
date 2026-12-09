@@ -1,0 +1,101 @@
+name: Build slim ffmpeg (Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ffmpeg-slim.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            make
+            diffutils
+            tar
+            xz
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-nasm
+            mingw-w64-x86_64-yasm
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-x264
+
+      - name: Optional hardware headers (QSV / NVENC / AMF)
+        run: |
+          set +e
+          pacman -S --noconfirm --needed mingw-w64-x86_64-onevpl 2>&1 | tail -3
+          pacman -S --noconfirm --needed mingw-w64-x86_64-amf-headers 2>&1 | tail -3
+          set -e
+          git clone --depth 1 https://github.com/FFmpeg/nv-codec-headers.git /tmp/nv-codec-headers
+          cd /tmp/nv-codec-headers && make install PREFIX=/mingw64
+          echo "onevpl: $(pkg-config --exists vpl && echo yes || echo no)"
+          echo "amf: $(ls /mingw64/include/AMF 2>/dev/null | head -1 || echo none)"
+          echo "nvenc: $(ls /mingw64/include/ffnvcodec 2>/dev/null | head -1 || echo none)"
+
+      - name: Fetch ffmpeg source
+        run: |
+          curl -sL -o /tmp/ffmpeg.tar.xz https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
+          cd /tmp && tar xf ffmpeg.tar.xz && ls -d /tmp/ffmpeg-*
+
+      - name: Configure
+        run: |
+          cd /tmp/ffmpeg-7.1.1
+          HW=""
+          if pkg-config --exists vpl; then HW="$HW --enable-libvpl --enable-encoder=h264_qsv --enable-hwaccel=hevc_qsv,h264_qsv"; fi
+          if [ -d /mingw64/include/ffnvcodec ]; then HW="$HW --enable-ffnvcodec --enable-encoder=h264_nvenc --enable-hwaccel=hevc_nvenc,h264_nvenc"; fi
+          if [ -d /mingw64/include/AMF ]; then HW="$HW --enable-amf --enable-encoder=h264_amf --enable-hwaccel=hevc_amf,h264_amf"; fi
+          echo "HW FLAGS:$HW"
+          ./configure --prefix=/tmp/out --arch=x86_64 --target-os=mingw32 --cross-prefix= \
+            --disable-everything --disable-doc --disable-debug --disable-network --disable-autodetect \
+            --disable-ffplay --disable-ffprobe --disable-iconv --disable-sdl2 \
+            --disable-vaapi --disable-vdpau --disable-vulkan --disable-cuda-llvm \
+            --enable-gpl --enable-libx264 --enable-avcodec --enable-avformat --enable-avfilter \
+            --enable-swscale --enable-swresample \
+            --enable-protocol=file,pipe,fd \
+            --enable-demuxer=mov,matroska,avi,asf,flac,ogg,wav,aiff,amr,ape,wv,mp3,aac,ac3,eac3,mpegts,mpegps,h264,hevc,mpegvideo,flv \
+            --enable-decoder=h264,hevc,vc1,wmv3,wmv2,mpeg4,mpeg2video,msmpeg4v3,h263,flv,mjpeg,vp8,vp9,libdav1d,av1,flac,alac,mp3,aac,ac3,eac3,wmav1,wmav2,wmapro,ape,wavpack,tta,pcm_s16le,pcm_s24le,pcm_f32le,pcm_alaw,pcm_mulaw,vorbis,opus,amrnb,amrwb,truehd,dts,adpcm_ima_wav,adpcm_ms \
+            --enable-encoder=libx264,aac,pcm_s16le,adpcm_ima_wav \
+            --enable-muxer=mp4,ipod,matroska,wav,adts,flac,mp3,ogg \
+            --enable-parser=h264,hevc,mpeg4video,vc1,ac3,aac,flac,opus,vorbis,mpegaudio \
+            --enable-filter=scale,aresample,aformat,format,null,crop,transpose,fps,setpts,asetpts,atrim,trim,anull,volume \
+            --enable-hwaccel=hevc_d3d11va,h264_d3d11va,vc1_d3d11va,hevc_dxva2,h264_dxva2 \
+            $HW
+          echo "=== configure summary ==="
+          grep -E "^# (Enabled|External)" config.h 2>/dev/null | head -5 || true
+
+      - name: Build
+        run: |
+          cd /tmp/ffmpeg-7.1.1
+          make -j$(nproc) ffmpeg.exe 2>&1 | tail -25
+          ls -l ffmpeg.exe
+          strip ffmpeg.exe || true
+          ls -l ffmpeg.exe
+          echo "SIZE=$(stat -c%s ffmpeg.exe)"
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item C:\msys64\tmp\ffmpeg-7.1.1\ffmpeg.exe out\ffmpeg.exe -ErrorAction SilentlyContinue
+          if (-not (Test-Path out\ffmpeg.exe)) { Get-ChildItem C:\ -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3 FullName,Length }
+          Compress-Archive -Path out\ffmpeg.exe -DestinationPath ffmpeg-slim-win64.zip -Force
+          $f = Get-Item ffmpeg-slim-win64.zip
+          "ZIP=" + $f.Length
+          gh release view ffmpeg-slim 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create ffmpeg-slim --title "ffmpeg slim (Windows x64)" --notes "Slim ffmpeg used by Khazna to convert files the player cannot decode." --prerelease }
+          gh release upload ffmpeg-slim ffmpeg-slim-win64.zip --clobber
+          gh release view ffmpeg-slim --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
