@@ -19,7 +19,7 @@ jobs:
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          update: true
+          update: false
           install: >-
             git
             make
@@ -34,12 +34,14 @@ jobs:
 
       - name: Optional hardware headers (QSV / NVENC / AMF)
         run: |
+          set -x
           set +e
           pacman -S --noconfirm --needed mingw-w64-x86_64-onevpl 2>&1 | tail -3
           pacman -S --noconfirm --needed mingw-w64-x86_64-amf-headers 2>&1 | tail -3
           set -e
-          git clone --depth 1 https://github.com/FFmpeg/nv-codec-headers.git /tmp/nv-codec-headers
-          cd /tmp/nv-codec-headers && make install PREFIX=/mingw64
+          rm -rf /tmp/nv-codec-headers
+          git clone --depth 1 https://github.com/FFmpeg/nv-codec-headers.git /tmp/nv-codec-headers || true
+          if [ -d /tmp/nv-codec-headers ]; then (cd /tmp/nv-codec-headers && make install PREFIX=/mingw64) || true; fi
           echo "onevpl: $(pkg-config --exists vpl && echo yes || echo no)"
           echo "amf: $(ls /mingw64/include/AMF 2>/dev/null | head -1 || echo none)"
           echo "nvenc: $(ls /mingw64/include/ffnvcodec 2>/dev/null | head -1 || echo none)"
