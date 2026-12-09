@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>خزنة — تخزين سحابي</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<section id="auth-screen" class="screen auth">
+  <div class="brand">
+    <div class="logo">خزنة</div>
+    <p class="tagline">ملفاتك في مكان واحد — من الموبايل ومن الموقع</p>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="tab-login" class="tab active" type="button">دخول</button>
+      <button id="tab-signup" class="tab" type="button">حساب جديد</button>
+    </div>
+    <form id="auth-form">
+      <label for="email">الإيميل</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="name@example.com">
+      <label for="password">الباسورد</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+      <button id="submit-btn" class="primary" type="submit">دخول</button>
+      <p id="auth-error" class="error" hidden></p>
+    </form>
+    <p class="hint">نفس الحساب بيفتح على الموقع وعلى التطبيق — ونفس الملفات.</p>
+  </div>
+</section>
+
+<section id="app-screen" class="screen app hidden">
+  <header class="topbar">
+    <div class="logo small">خزنة</div>
+    <div class="who">
+      <span id="user-email"></span>
+      <button id="signout" class="ghost" type="button">خروج</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="card storage">
+      <div class="storage-head">
+        <span id="plan-label" class="pill">الخطة المجانية</span>
+        <span id="usage-text" class="usage">—</span>
+      </div>
+      <div class="bar"><div id="usage-bar" class="bar-fill"></div></div>
+      <p id="server-note" class="note" hidden></p>
+      <button id="upgrade-btn" class="ghost upgrade" type="button" hidden>ترقية للخطة المدفوعة</button>
+    </div>
+
+    <div id="drop" class="drop">
+      <p class="drop-title">اسحب الملفات هنا أو</p>
+      <button id="pick" class="primary" type="button">اختار ملفات</button>
+      <input id="file-input" type="file" multiple hidden>
+      <p class="drop-sub">أقصى حجم للملف ٥٠ ميجا</p>
+    </div>
+
+    <div id="uploads" class="uploads" hidden></div>
+
+    <div class="list-head">
+      <h2>ملفاتي</h2>
+      <button id="refresh" class="ghost" type="button">تحديث</button>
+    </div>
+    <ul id="file-list" class="files"></ul>
+    <p id="empty" class="empty" hidden>مفيش ملفات لسه. ابدأ برفع أول ملف.</p>
+  </main>
+</section>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card card">
+    <h3 id="modal-title">ترقية الخطة</h3>
+    <p id="modal-body"></p>
+    <button id="modal-close" class="primary" type="button">تمام</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
