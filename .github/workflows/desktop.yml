@@ -49,6 +49,7 @@ jobs:
           $e = Get-ChildItem conv -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           if (-not $e) { throw 'no ffmpeg.exe for the converter' }
           "FFMPEG_BYTES=" + $e.Length
+          $LASTEXITCODE = 0
 
       - name: Assemble Khazna
         shell: pwsh
