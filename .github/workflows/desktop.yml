@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/desktop.yml'
       - '1-main.js'
-      - '2-inject.js'
+      - '1-inject-v2.js'
       - '3-icon.png'
   workflow_dispatch:
 
@@ -34,19 +34,19 @@ jobs:
           Get-ChildItem "$root\locales" -Filter *.pak | Where-Object { $_.Name -ne 'en-US.pak' -and $_.Name -ne 'ar.pak' } | Remove-Item
           New-Item -ItemType Directory -Force -Path "$root\resources\app\assets" | Out-Null
           Copy-Item '1-main.js' "$root\resources\app\main.js"
-          Copy-Item '2-inject.js' "$root\resources\app\assets\inject.js"
+          Copy-Item '1-inject-v2.js' "$root\resources\app\assets\inject.js"
           Copy-Item '3-icon.png' "$root\resources\app\assets\icon.png"
-          $pkg = '{"name":"khazna-desktop","productName":"Khazna","version":"1.0.0","main":"main.js"}'
+          $pkg = '{"name":"khazna-desktop","productName":"Khazna","version":"1.0.1","main":"main.js"}'
           Set-Content -Path "$root\resources\app\package.json" -Value $pkg -Encoding ascii -NoNewline
-          Get-Content "$root\resources\app\package.json"
           Test-Path "$root\Khazna.exe"
+          Get-Item "$root\resources\app\assets\inject.js" | Select-Object Length
           Rename-Item $root 'Khazna'
 
       - name: Zip the build
         shell: pwsh
         run: |
-          Compress-Archive -Path Khazna -DestinationPath khazna-desktop-1.0.0-win64.zip -CompressionLevel Optimal
-          $f = Get-Item khazna-desktop-1.0.0-win64.zip
+          Compress-Archive -Path Khazna -DestinationPath khazna-desktop-1.0.1-win64.zip -CompressionLevel Optimal
+          $f = Get-Item khazna-desktop-1.0.1-win64.zip
           "SIZE=" + $f.Length
           "SHA256=" + (Get-FileHash $f.FullName -Algorithm SHA256).Hash
 
@@ -55,9 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view desktop-v1.0.0 2>$null
+          gh release view desktop-v1.0.1 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create desktop-v1.0.0 --title "Khazna Desktop 1.0.0 (Windows x64)" --notes "Windows desktop build of Khazna: unzip and run Khazna.exe. The app is unsigned, so Windows may show SmartScreen: More info, then Run anyway." --prerelease
+            gh release create desktop-v1.0.1 --title "Khazna Desktop 1.0.1 (Windows x64)" --notes "Windows desktop build of Khazna. Unzip and run Khazna.exe. Unsigned, so Windows may show SmartScreen: More info, then Run anyway. New in 1.0.1: the player names the real format of every audio and video file, and when this machine cannot decode a file it says so and offers download instead of showing a black screen." --prerelease
           }
-          gh release upload desktop-v1.0.0 khazna-desktop-1.0.0-win64.zip --clobber
-          gh release view desktop-v1.0.0 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " " + .url'
+          gh release upload desktop-v1.0.1 khazna-desktop-1.0.1-win64.zip --clobber
+          gh release view desktop-v1.0.1 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " " + .url'
