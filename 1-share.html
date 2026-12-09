@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ملف مشترك — خزنة</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1220;--card:#111c30;--line:#1e2d47;--text:#e8eefc;--muted:#8ea0bf;--accent:#22d3ee;--accent2:#6366f1}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1b2a4a 0%,var(--bg) 60%);color:var(--text);font-family:'Cairo',system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:900px;margin:0 auto;padding:18px}
+.top{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+.logo{font-size:22px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.fname{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--muted);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-height:300px;display:grid;place-items:center}
+img,video{max-width:100%;max-height:70vh;border-radius:12px}
+audio{width:min(560px,90vw)}
+iframe{width:100%;height:70vh;border:0;border-radius:12px;background:#fff}
+pre{width:100%;max-height:70vh;overflow:auto;background:#0a1220;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word}
+.fallback{text-align:center;color:var(--muted)}
+.fallback .big{font-size:56px;margin-bottom:10px}
+.btn{display:inline-block;margin-top:16px;padding:13px 22px;border-radius:12px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06101f;text-decoration:none}
+.msg{text-align:center;padding:30px 10px}
+.msg h2{margin:0 0 8px;font-size:18px}
+.msg p{color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">خزنة</div>
+    <div class="fname" id="fname"></div>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="card" id="card">
+    <div class="msg"><h2>بنجهّز الملف…</h2><p>لحظة واحدة</p></div>
+  </div>
+</div>
+<script>
+const FN = "https://fpupdpuyzwcjzpwyhfie.supabase.co/functions/v1/share";
+const KEY = "sb_publishable_2XEA2EVyv5adzHaM8uLO-g_gjNKvTHv";
+const card = document.getElementById("card");
+const fname = document.getElementById("fname");
+const meta = document.getElementById("meta");
+function fmt(n){n=Number(n)||0;if(n<1024)return n+" بايت";const u=["كيلو","ميجا","جيجا","تيرا"];let i=-1,v=n;do{v/=1024;i++;}while(v>=1024&&i<u.length-1);return (v>=10?v.toFixed(0):v.toFixed(1))+" "+u[i];}
+function ext(n){const i=String(n).lastIndexOf(".");return i>=0?String(n).slice(i+1).toLowerCase():"";}
+function kindOf(n,m){const e=ext(n),mm=(m||"").toLowerCase();
+  if(mm.indexOf("image/")===0||["jpg","jpeg","png","gif","webp","bmp","svg","heic","avif"].indexOf(e)>=0)return "image";
+  if(mm.indexOf("audio/")===0||["mp3","wav","m4a","ogg","aac","flac","opus"].indexOf(e)>=0)return "audio";
+  if(mm.indexOf("video/")===0||["mp4","webm","mov","mkv","m4v"].indexOf(e)>=0)return "video";
+  if(mm==="application/pdf"||e==="pdf")return "pdf";
+  if(mm==="text/html"||["html","htm"].indexOf(e)>=0)return "html";
+  if(mm.indexOf("text/")===0||["txt","md","csv","json","js","css","xml","log","java","py","kt","ts","yml","yaml","sql","sh"].indexOf(e)>=0)return "text";
+  return "other";}
+function icon(k){if(k==="image")return "🖼️";if(k==="audio")return "🎵";if(k==="video")return "🎬";if(k==="pdf")return "📄";if(k==="html")return "🌐";if(k==="text")return "📝";return "📄";}
+function fail(title, body){
+  card.innerHTML = '<div class="msg"><h2></h2><p></p></div>';
+  card.querySelector("h2").textContent = title;
+  card.querySelector("p").textContent = body;
+}
+const messages = {
+  share_not_found: ["الرابط مش موجود", "يمكن الرابط غلط أو الملف اتحذف."],
+  share_revoked: ["الرابط اتلغى", "صاحب الملف لغى المشاركة."],
+  share_expired: ["الرابط انتهت صلاحيته", "اطلب رابط جديد من صاحب الملف."],
+  missing_token: ["الرابط ناقص", "الرابط مش كامل."]
+};
+async function main(){
+  const t = new URLSearchParams(location.search).get("t") || "";
+  if (!t) return fail(messages.missing_token[0], messages.missing_token[1]);
+  let r, data;
+  try {
+    r = await fetch(FN + "?t=" + encodeURIComponent(t), { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
+    data = await r.json();
+  } catch (e) {
+    return fail("مشكلة في الاتصال", "جرّب تحديث الصفحة.");
+  }
+  if (!r.ok) {
+    const m = messages[data.error] || ["مش قادر أفتح الملف", "الرابط مش صالح."];
+    return fail(m[0], m[1]);
+  }
+  fname.textContent = data.name;
+  meta.textContent = fmt(data.size);
+  const k = kindOf(data.name, data.mime);
+  const url = data.url;
+  card.innerHTML = "";
+  if (k === "image" || k === "audio" || k === "video") {
+    const el = document.createElement(k === "image" ? "img" : k);
+    el.src = url;
+    if (k !== "image") el.controls = true;
+    card.appendChild(el);
+  } else if (k === "pdf") {
+    const fr = document.createElement("iframe");
+    fr.src = url;
+    card.appendChild(fr);
+  } else if (k === "html") {
+    const res = await fetch(url);
+    const html = await res.text();
+    const fr = document.createElement("iframe");
+    fr.setAttribute("sandbox", "");
+    fr.srcdoc = html;
+    card.appendChild(fr);
+  } else if (k === "text") {
+    const res = await fetch(url);
+    const txt = await res.text();
+    const pre = document.createElement("pre");
+    pre.textContent = txt.length > 200000 ? txt.slice(0, 200000) + "\n…" : txt;
+    card.appendChild(pre);
+  } else {
+    const wrap = document.createElement("div");
+    wrap.className = "fallback";
+    wrap.innerHTML = '<div class="big"></div><div class="n"></div><div class="t"></div>';
+    wrap.querySelector(".big").textContent = icon(k);
+    wrap.querySelector(".n").textContent = data.name;
+    wrap.querySelector(".t").textContent = fmt(data.size) + " · " + (data.mime || "ملف");
+    card.appendChild(wrap);
+  }
+  const a = document.createElement("a");
+  a.className = "btn";
+  a.href = url;
+  a.download = data.name;
+  a.textContent = "تحميل الملف";
+  card.parentElement.appendChild(a);
+}
+main();
+</script>
+</body>
+</html>
