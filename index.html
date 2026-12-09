@@ -446,6 +446,47 @@ function render() {
     list.appendChild(li);
   });
   $("empty").hidden = (kids.length + files.length) > 0;
+  warmMedia(files);
+}
+
+/* Links, and the first few media files, prepared while he is still looking at the list.
+   This runs only on the signed-in page; the public share page never prefetches. */
+const signedCache = new Map();
+const blobCache = new Map();
+let blobBytes = 0;
+
+async function signedFor(path, ttl) {
+  const secs = ttl || 3600;
+  const hit = signedCache.get(path);
+  if (hit && hit.exp - Date.now() > 60000) return hit.url;
+  const r = await sb.storage.from(BUCKET).createSignedUrl(path, secs);
+  if (r.error || !r.data) return null;
+  signedCache.set(path, { url: r.data.signedUrl, exp: Date.now() + secs * 1000 });
+  return r.data.signedUrl;
+}
+
+async function warmMedia(files) {
+  const media = files.filter(function (f) {
+    const k = kindOf(f);
+    return k === "audio" || k === "video";
+  }).slice(0, 8);
+  for (let i = 0; i < media.length; i++) {
+    const f = media[i];
+    let url = null;
+    try { url = await signedFor(f.path, 3600); } catch (e) {}
+    if (!url) continue;
+    if (i < 3 && f.size > 0 && f.size <= 4 * 1024 * 1024 &&
+        blobBytes + f.size <= 24 * 1024 * 1024 && !blobCache.has(f.path)) {
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        if (blob.size === f.size) {
+          blobCache.set(f.path, URL.createObjectURL(blob));
+          blobBytes += blob.size;
+        }
+      } catch (e) {}
+    }
+  }
 }
 
 /* ---------- sharing ---------- */
@@ -561,10 +602,10 @@ $("my-links").onclick = async function () {
 };
 
 async function download(f) {
-  const r = await sb.storage.from(BUCKET).createSignedUrl(f.path, 600);
-  if (r.error || !r.data) return toast("مش قادر أجهز رابط التحميل");
+  const url = await signedFor(f.path, 600);
+  if (!url) return toast("مش قادر أجهز رابط التحميل");
   const a = document.createElement("a");
-  a.href = r.data.signedUrl;
+  a.href = url;
   a.download = f.name;
   a.target = "_blank";
   document.body.appendChild(a); a.click(); a.remove();
@@ -612,9 +653,9 @@ async function moveFile(f) {
 }
 
 async function preview(f) {
-  const r = await sb.storage.from(BUCKET).createSignedUrl(f.path, 600);
-  if (r.error || !r.data) return toast("مش قادر أجهز المعاينة");
-  const url = r.data.signedUrl;
+  const ready = blobCache.get(f.path);
+  const url = ready || await signedFor(f.path, 3600);
+  if (!url) return toast("مش قادر أجهز المعاينة");
   const k = kindOf(f);
   const body = $("vbody");
   body.innerHTML = "";
@@ -627,11 +668,11 @@ async function preview(f) {
     body.appendChild(img);
   } else if (k === "audio") {
     const a = document.createElement("audio");
-    a.src = url; a.controls = true;
+    a.src = url; a.controls = true; a.preload = "auto";
     body.appendChild(a);
   } else if (k === "video") {
     const v = document.createElement("video");
-    v.src = url; v.controls = true; v.playsInline = true;
+    v.src = url; v.controls = true; v.playsInline = true; v.preload = "auto";
     body.appendChild(v);
   } else if (k === "pdf") {
     const fr = document.createElement("iframe");
