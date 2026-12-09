@@ -1,0 +1,155 @@
+const { app, BrowserWindow, Menu, Notification, session, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const SITE = 'https://tiktokyoutube-studio.github.io/khazna/';
+const SITE_ORIGIN = 'https://tiktokyoutube-studio.github.io';
+const PARTITION = 'persist:khazna';
+
+const stateFile = () => path.join(app.getPath('userData'), 'window.json');
+
+function readState() {
+  try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch (e) { return {}; }
+}
+
+function saveState(win) {
+  try {
+    const b = win.getNormalBounds();
+    fs.writeFileSync(stateFile(), JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() }));
+  } catch (e) {}
+}
+
+function injectScript() {
+  try {
+    return fs.readFileSync(path.join(__dirname, 'assets', 'inject.js'), 'utf8');
+  } catch (e) {
+    return '';
+  }
+}
+
+function createWindow() {
+  const st = readState();
+  const win = new BrowserWindow({
+    width: st.width || 1200,
+    height: st.height || 820,
+    x: st.x,
+    y: st.y,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'خزنة',
+    backgroundColor: '#0b1220',
+    autoHideMenuBar: true,
+    show: false,
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    webPreferences: {
+      partition: PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+
+  Menu.setApplicationMenu(null);
+  if (st.maximized) win.maximize();
+
+  win.once('ready-to-show', () => win.show());
+
+  const run = () => {
+    const js = injectScript();
+    if (js) win.webContents.executeJavaScript(js, true).catch(() => {});
+  };
+
+  win.webContents.on('did-finish-load', run);
+  win.webContents.on('did-navigate-in-page', run);
+
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+    if (!isMain || code === -3) return;
+    const html = '<html dir="rtl"><head><meta charset="utf-8"><style>' +
+      'html,body{height:100%;margin:0;background:#0b1220;color:#e8eefc;font-family:Segoe UI,Tahoma,sans-serif;display:grid;place-items:center}' +
+      '.c{text-align:center}.t{font-size:22px;font-weight:700;margin-bottom:8px}.s{color:#8ea0bf;margin-bottom:18px}' +
+      'button{font:inherit;padding:11px 22px;border:0;border-radius:11px;background:linear-gradient(135deg,#22d3ee,#6366f1);color:#06101f;font-weight:700;cursor:pointer}' +
+      '</style></head><body><div class="c"><div class="t">مش قادر أوصل للسيرفر</div>' +
+      '<div class="s">اتأكد من النت وجرّب تاني.</div>' +
+      '<button onclick="location.href=\'' + SITE + '\'">جرّب تاني</button></div></body></html>';
+    win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(SITE_ORIGIN)) {
+      e.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+
+  win.on('close', () => saveState(win));
+  win.loadURL(SITE);
+
+  // Test hooks: inert unless the env vars are set (used to prove the build runs).
+  if (process.env.KHAZNA_JS) {
+    win.webContents.on('did-finish-load', () => {
+      try {
+        const code = fs.readFileSync(process.env.KHAZNA_JS, 'utf8');
+        win.webContents.executeJavaScript(code, true).catch(() => {});
+      } catch (e) {}
+    });
+  }
+  if (process.env.KHAZNA_SHOT) {
+    setTimeout(async () => {
+      try {
+        const img = await win.webContents.capturePage();
+        fs.writeFileSync(process.env.KHAZNA_SHOT_OUT || '/tmp/shot.png', img.toPNG());
+      } catch (e) {}
+      app.exit(0);
+    }, parseInt(process.env.KHAZNA_SHOT, 10) || 8000);
+  }
+  return win;
+}
+
+function downloads(ses) {
+  ses.on('will-download', (event, item) => {
+    const dir = app.getPath('downloads');
+    const name = item.getFilename() || 'khazna-file';
+    const ext = path.extname(name);
+    const base = path.basename(name, ext);
+    let target = path.join(dir, name);
+    let i = 1;
+    while (fs.existsSync(target)) target = path.join(dir, base + ' (' + (i++) + ')' + ext);
+    item.setSavePath(target);
+    item.once('done', (e, state) => {
+      if (state !== 'completed') return;
+      try {
+        if (Notification.isSupported()) {
+          const n = new Notification({ title: 'خزنة', body: 'اتحفظ في التنزيلات: ' + path.basename(target) });
+          n.on('click', () => shell.showItemInFolder(target));
+          n.show();
+        }
+      } catch (err) {}
+    });
+  });
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const w = BrowserWindow.getAllWindows()[0];
+    if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
+  });
+
+  app.whenReady().then(() => {
+    downloads(session.fromPartition(PARTITION));
+    createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}
