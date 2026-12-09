@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>خزنة — تخزين سحابي</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1220;--card:#111c30;--card2:#0e1728;--line:#1e2d47;--text:#e8eefc;--muted:#8ea0bf;--accent:#22d3ee;--accent2:#6366f1;--err:#f87171;--warn:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:radial-gradient(1200px 600px at 80% -10%,#1b2a4a 0%,var(--bg) 60%);color:var(--text);font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;min-height:100vh}
+.hidden{display:none!important}
+.screen{max-width:820px;margin:0 auto;padding:18px}
+.auth{display:flex;flex-direction:column;justify-content:center;min-height:100vh;gap:22px}
+.brand{text-align:center}
+.logo{font-size:44px;font-weight:800;letter-spacing:1px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo.small{font-size:24px}
+.tagline{color:var(--muted);margin:6px 0 0;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.tabs{display:flex;gap:8px;margin-bottom:16px;background:var(--card2);padding:4px;border-radius:12px}
+.tab{flex:1;background:none;border:0;color:var(--muted);padding:10px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.tab.active{background:var(--line);color:var(--text)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+input[type=email],input[type=password],input[type=text]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit}
+input[type=email],input[type=password]{direction:ltr;text-align:left}
+input:focus{outline:2px solid var(--accent2);outline-offset:1px}
+button{font:inherit;cursor:pointer}
+.primary{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06101f}
+.primary:disabled{opacity:.6;cursor:default}
+.ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:7px 12px}
+.ghost:hover{color:var(--text);border-color:var(--accent)}
+.error{color:var(--err);font-size:14px;margin:12px 0 0}
+.hint{color:var(--muted);font-size:13px;margin:14px 0 0;text-align:center}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 14px}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);direction:ltr}
+.storage-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pill{background:var(--card2);border:1px solid var(--line);color:var(--accent);padding:4px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.usage{color:var(--muted);font-size:13px}
+.bar{height:10px;background:var(--card2);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.bar-fill.warn{background:linear-gradient(90deg,#fbbf24,#f97316)}
+.note{font-size:13px;color:var(--warn);margin:10px 0 0}
+.upgrade{margin-top:12px;width:100%}
+.drop{margin:16px 0;border:1.5px dashed var(--line);border-radius:18px;padding:22px;text-align:center;background:linear-gradient(180deg,rgba(34,211,238,.04),transparent);transition:.15s}
+.drop.over{border-color:var(--accent);background:rgba(34,211,238,.08)}
+.drop-title{margin:0 0 12px;color:var(--muted)}
+.drop-sub{margin:12px 0 0;font-size:12px;color:var(--muted)}
+.uploads{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.up-row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+.up-row .up-name{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+.up-bar{height:6px;background:var(--card2);border-radius:99px;overflow:hidden}
+.up-fill{height:100%;width:0;background:var(--accent);transition:width .2s}
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 10px;font-size:14px}
+.crumbs a{color:var(--accent);cursor:pointer;text-decoration:none}
+.crumbs span.sep{color:var(--muted)}
+.crumbs .cur{color:var(--text);font-weight:600}
+.list-head{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 10px;gap:8px}
+.list-head h2{font-size:17px;margin:0}
+.list-head .tools{display:flex;gap:6px}
+.files{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.file{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.file .ico{width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:17px}
+.file .meta{flex:1;min-width:0}
+.file .name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.file .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.file .acts button{padding:7px 10px;font-size:12px}
+.file.folder{cursor:pointer;border-color:#233b5e}
+.empty{color:var(--muted);text-align:center;font-size:14px;padding:20px}
+.toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:90vw;background:var(--card);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:30}
+.modal{position:fixed;inset:0;background:rgba(4,8,16,.75);display:grid;place-items:center;padding:18px;z-index:20}
+.modal-card{max-width:440px;width:100%}
+.modal-card h3{margin:0 0 10px;font-size:18px}
+.modal-card p{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 6px}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+.modal-actions button{flex:1;margin-top:0}
+.viewer{position:fixed;inset:0;background:rgba(3,6,12,.92);z-index:25;display:flex;flex-direction:column}
+.viewer-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.viewer-head .vname{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer-body{flex:1;overflow:auto;display:grid;place-items:center;padding:14px}
+.viewer-body img,.viewer-body video{max-width:100%;max-height:78vh;border-radius:12px}
+.viewer-body audio{width:min(560px,90vw)}
+.viewer-body iframe{width:100%;height:78vh;border:0;border-radius:12px;background:#fff}
+.viewer-body pre{width:100%;max-height:78vh;overflow:auto;background:#0a1220;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;line-height:1.7;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word}
+.fallback{text-align:center;color:var(--muted)}
+.fallback .big{font-size:56px;margin-bottom:10px}
+@media(max-width:480px){.screen{padding:14px}.logo{font-size:36px}.file .acts button{padding:7px 8px}}
+</style>
+</head>
+<body>
+
+<section id="auth-screen" class="screen auth">
+  <div class="brand">
+    <div class="logo">خزنة</div>
+    <p class="tagline">ملفاتك في مكان واحد — من الموبايل ومن الموقع</p>
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <button id="tab-login" class="tab active" type="button">دخول</button>
+      <button id="tab-signup" class="tab" type="button">حساب جديد</button>
+    </div>
+    <form id="auth-form">
+      <label for="email">الإيميل</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="name@example.com">
+      <label for="password">الباسورد</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+      <button id="submit-btn" class="primary" type="submit">دخول</button>
+      <p id="auth-error" class="error" hidden></p>
+    </form>
+    <p class="hint">نفس الحساب بيفتح على الموقع وعلى التطبيق — ونفس الملفات والمجلدات.</p>
+  </div>
+</section>
+
+<section id="app-screen" class="screen app hidden">
+  <header class="topbar">
+    <div class="logo small">خزنة</div>
+    <div class="who">
+      <span id="user-email"></span>
+      <button id="signout" class="ghost" type="button">خروج</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="card storage">
+      <div class="storage-head">
+        <span id="plan-label" class="pill">الخطة المجانية</span>
+        <span id="usage-text" class="usage">—</span>
+      </div>
+      <div class="bar"><div id="usage-bar" class="bar-fill"></div></div>
+      <p id="server-note" class="note" hidden></p>
+      <button id="upgrade-btn" class="ghost upgrade" type="button" hidden>ترقية للخطة المدفوعة</button>
+    </div>
+
+    <div id="drop" class="drop">
+      <p class="drop-title">اسحب الملفات هنا أو</p>
+      <button id="pick" class="primary" type="button">اختار ملفات</button>
+      <input id="file-input" type="file" multiple hidden>
+      <p class="drop-sub">أقصى حجم للملف ٥٠ ميجا — الملفات تروح للمجلد المفتوح</p>
+    </div>
+
+    <div id="uploads" class="uploads" hidden></div>
+
+    <div class="crumbs" id="crumbs"></div>
+
+    <div class="list-head">
+      <h2 id="list-title">ملفاتي</h2>
+      <div class="tools">
+        <button id="my-links" class="ghost" type="button">روابطي</button>
+        <button id="new-folder" class="ghost" type="button">مجلد جديد</button>
+        <button id="refresh" class="ghost" type="button">تحديث</button>
+      </div>
+    </div>
+    <ul id="file-list" class="files"></ul>
+    <p id="empty" class="empty" hidden>المجلد فاضي. ارفع ملف أو اعمل مجلد جديد.</p>
+  </main>
+</section>
+
+<div id="viewer" class="viewer hidden">
+  <div class="viewer-head">
+    <span id="vname" class="vname"></span>
+    <button id="vdownload" class="ghost" type="button">تحميل</button>
+    <button id="vclose" class="ghost" type="button">إغلاق</button>
+  </div>
+  <div id="vbody" class="viewer-body"></div>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card card">
+    <h3 id="modal-title"></h3>
+    <p id="modal-body"></p>
+    <input id="modal-input" type="text" hidden>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="ghost" type="button">إلغاء</button>
+      <button id="modal-ok" class="primary" type="button">تمام</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://fpupdpuyzwcjzpwyhfie.supabase.co";
+const SUPABASE_KEY = "sb_publishable_2XEA2EVyv5adzHaM8uLO-g_gjNKvTHv";
+const BUCKET = "drive";
+const MAX_FILE = 50 * 1024 * 1024;
+const SHARE_BASE = "https://tiktokyoutube-studio.github.io/khazna/share.html?t=";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+});
+const $ = (id) => document.getElementById(id);
+
+let mode = "login";
+let folders = [];
+let files = [];
+let currentFolder = null;
+
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + " بايت";
+  const u = ["كيلو", "ميجا", "جيجا", "تيرا"];
+  let i = -1, v = n;
+  do { v /= 1024; i++; } while (v >= 1024 && i < u.length - 1);
+  return (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + " " + u[i];
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+}
+function extOf(name) {
+  const i = String(name).lastIndexOf(".");
+  return i >= 0 ? String(name).slice(i + 1).toLowerCase() : "";
+}
+function kindOf(f) {
+  const ext = extOf(f.name || "");
+  const mime = (f.mime || "").toLowerCase();
+  if (mime.indexOf("image/") === 0 || ["jpg","jpeg","png","gif","webp","bmp","svg","heic","avif"].indexOf(ext) >= 0) return "image";
+  if (mime.indexOf("audio/") === 0 || ["mp3","wav","m4a","ogg","aac","flac","opus"].indexOf(ext) >= 0) return "audio";
+  if (mime.indexOf("video/") === 0 || ["mp4","webm","mov","mkv","m4v"].indexOf(ext) >= 0) return "video";
+  if (mime === "application/pdf" || ext === "pdf") return "pdf";
+  if (mime === "text/html" || ["html","htm"].indexOf(ext) >= 0) return "html";
+  if (mime.indexOf("text/") === 0 || ["txt","md","csv","json","js","css","xml","log","java","py","kt","ts","yml","yaml","sql","sh"].indexOf(ext) >= 0) return "text";
+  return "other";
+}
+function iconFor(f) {
+  const k = kindOf(f);
+  if (k === "image") return "🖼️";
+  if (k === "audio") return "🎵";
+  if (k === "video") return "🎬";
+  if (k === "pdf") return "📄";
+  if (k === "html") return "🌐";
+  if (k === "text") return "📝";
+  const ext = extOf(f.name || "");
+  if (["zip","rar","7z","tar","gz"].indexOf(ext) >= 0) return "🗜️";
+  if (["doc","docx"].indexOf(ext) >= 0) return "📘";
+  if (["xls","xlsx"].indexOf(ext) >= 0) return "📊";
+  if (["ppt","pptx"].indexOf(ext) >= 0) return "📽️";
+  if (ext === "apk") return "📦";
+  return "📁";
+}
+
+let modalResolve = null;
+function openModal(opts) {
+  $("modal-title").textContent = opts.title;
+  $("modal-body").textContent = opts.body || "";
+  $("modal-body").hidden = !opts.body;
+  const inp = $("modal-input");
+  if (opts.value === undefined) { inp.hidden = true; inp.value = ""; }
+  else { inp.hidden = false; inp.value = opts.value; }
+  $("modal-ok").textContent = opts.okText || "تمام";
+  $("modal-cancel").textContent = opts.cancelText || "إلغاء";
+  $("modal").classList.remove("hidden");
+  if (opts.value !== undefined) setTimeout(function () { inp.focus(); }, 50);
+  return new Promise(function (resolve) { modalResolve = resolve; });
+}
+function closeModal(result) {
+  $("modal").classList.add("hidden");
+  const r = modalResolve;
+  modalResolve = null;
+  if (r) r(result);
+}
+$("modal-ok").onclick = function () { closeModal($("modal-input").hidden ? true : $("modal-input").value.trim()); };
+$("modal-cancel").onclick = function () { closeModal(null); };
+$("modal-input").addEventListener("keydown", function (e) { if (e.key === "Enter") $("modal-ok").click(); });
+
+function setMode(m) {
+  mode = m;
+  $("tab-login").classList.toggle("active", m === "login");
+  $("tab-signup").classList.toggle("active", m === "signup");
+  $("submit-btn").textContent = m === "login" ? "دخول" : "إنشاء حساب";
+  $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("auth-error").hidden = true;
+}
+$("tab-login").onclick = function () { setMode("login"); };
+$("tab-signup").onclick = function () { setMode("signup"); };
+function authError(msg) { const el = $("auth-error"); el.textContent = msg; el.hidden = false; }
+
+$("auth-form").onsubmit = async function (e) {
+  e.preventDefault();
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const btn = $("submit-btn");
+  btn.disabled = true;
+  $("auth-error").hidden = true;
+  try {
+    if (mode === "login") {
+      const r = await sb.auth.signInWithPassword({ email: email, password: password });
+      if (r.error) throw r.error;
+    } else {
+      const r2 = await sb.auth.signUp({ email: email, password: password });
+      if (r2.error) throw r2.error;
+      if (!r2.data.session) { authError("الحساب اتعمل. شوف إيميلك وأكّده وبعدين ادخل."); return; }
+    }
+    await boot();
+  } catch (err) {
+    const m = (err && err.message) || "";
+    if (/invalid login credentials/i.test(m)) authError("الإيميل أو الباسورد غلط.");
+    else if (/already registered|already exists/i.test(m)) authError("الإيميل ده معمول بيه حساب قبل كده. جرّب تدخل.");
+    else authError("حصلت مشكلة: " + m);
+  } finally { btn.disabled = false; }
+};
+
+$("signout").onclick = async function () {
+  await sb.auth.signOut();
+  currentFolder = null;
+  $("app-screen").classList.add("hidden");
+  $("auth-screen").classList.remove("hidden");
+};
+
+async function loadUsage() {
+  const r = await sb.rpc("khazna_usage");
+  if (r.error) { console.error(r.error); return; }
+  const row = Array.isArray(r.data) ? r.data[0] : r.data;
+  if (!row) return;
+  const quota = Number(row.quota_bytes), used = Number(row.used_bytes);
+  const cap = Number(row.platform_capacity), total = Number(row.platform_used);
+  const pct = quota ? Math.min(100, (used / quota) * 100) : 0;
+  const bar = $("usage-bar");
+  bar.style.width = Math.max(pct, used > 0 ? 2 : 0) + "%";
+  bar.classList.toggle("warn", pct >= 90);
+  $("usage-text").textContent = fmtBytes(used) + " من " + fmtBytes(quota);
+  $("plan-label").textContent = row.plan_id === "plus" ? "الخطة المدفوعة" : "الخطة المجانية";
+  $("upgrade-btn").hidden = row.plan_id === "plus";
+  const note = $("server-note");
+  if (cap && total / cap >= 0.9) {
+    note.textContent = "المساحة الكلية للسيرفر المجاني على وشك تخلص (" + fmtBytes(total) + " من " + fmtBytes(cap) + ").";
+    note.hidden = false;
+  } else note.hidden = true;
+}
+
+async function loadData() {
+  const f = await sb.from("khazna_folders").select("id,name,parent_id").order("name");
+  if (f.error) console.error(f.error);
+  folders = f.data || [];
+  let q = sb.from("khazna_files")
+    .select("id,name,size,mime,path,created_at,folder_id,status")
+    .eq("status", "ready")
+    .order("created_at", { ascending: false });
+  q = currentFolder ? q.eq("folder_id", currentFolder) : q.is("folder_id", null);
+  const r = await q;
+  if (r.error) { console.error(r.error); toast("مش قادر أجيب الملفات"); }
+  files = r.data || [];
+  render();
+}
+
+function childFolders() {
+  return folders.filter(function (x) { return (x.parent_id || null) === (currentFolder || null); });
+}
+function pathOf(id) {
+  const out = [];
+  let cur = id, guard = 0;
+  while (cur && guard++ < 50) {
+    const f = folders.filter(function (x) { return x.id === cur; })[0];
+    if (!f) break;
+    out.unshift(f);
+    cur = f.parent_id;
+  }
+  return out;
+}
+
+function render() {
+  const crumbs = $("crumbs");
+  crumbs.innerHTML = "";
+  const root = document.createElement("a");
+  root.textContent = "الرئيسية";
+  root.onclick = function () { currentFolder = null; loadData(); };
+  crumbs.appendChild(root);
+  const path = pathOf(currentFolder);
+  path.forEach(function (f, i) {
+    const sep = document.createElement("span");
+    sep.className = "sep";
+    sep.textContent = "‹";
+    crumbs.appendChild(sep);
+    if (i === path.length - 1) {
+      const cur = document.createElement("span");
+      cur.className = "cur";
+      cur.textContent = f.name;
+      crumbs.appendChild(cur);
+    } else {
+      const a = document.createElement("a");
+      a.textContent = f.name;
+      a.onclick = function () { currentFolder = f.id; loadData(); };
+      crumbs.appendChild(a);
+    }
+  });
+  $("list-title").textContent = currentFolder ? "محتوى المجلد" : "ملفاتي";
+
+  const list = $("file-list");
+  list.innerHTML = "";
+  const kids = childFolders();
+  kids.forEach(function (f) {
+    const li = document.createElement("li");
+    li.className = "file folder";
+    li.innerHTML = '<div class="ico">📁</div><div class="meta"><div class="name"></div><div class="sub">مجلد</div></div>' +
+      '<div class="acts"><button class="ghost ren" type="button">تغيير الاسم</button><button class="ghost del" type="button">حذف</button></div>';
+    li.querySelector(".name").textContent = f.name;
+    li.onclick = function (e) { if (e.target.tagName !== "BUTTON") { currentFolder = f.id; loadData(); } };
+    li.querySelector(".ren").onclick = async function (e) {
+      e.stopPropagation();
+      const name = await openModal({ title: "تغيير اسم المجلد", value: f.name, okText: "احفظ" });
+      if (!name) return;
+      const r = await sb.rpc("khazna_rename_folder", { p_id: f.id, p_name: name });
+      if (r.error) return toast("مش قادر أغير الاسم");
+      toast("اتغير"); loadData();
+    };
+    li.querySelector(".del").onclick = async function (e) {
+      e.stopPropagation();
+      const ok = await openModal({ title: "حذف مجلد", body: "المجلد اللي جواه هيتشال، والملفات اللي جواه هترجع للرئيسية.", okText: "احذف" });
+      if (!ok) return;
+      const r = await sb.rpc("khazna_delete_folder", { p_id: f.id });
+      if (r.error) return toast("الحذف فشل");
+      toast("اتحذف"); loadData();
+    };
+    list.appendChild(li);
+  });
+
+  files.forEach(function (f) {
+    const li = document.createElement("li");
+    li.className = "file";
+    const d = new Date(f.created_at);
+    li.innerHTML = '<div class="ico"></div><div class="meta"><div class="name"></div><div class="sub"></div></div>' +
+      '<div class="acts">' +
+        '<button class="ghost pv" type="button">معاينة</button>' +
+        '<button class="ghost mv" type="button">نقل</button>' +
+        '<button class="ghost dl" type="button">تحميل</button>' +
+        '<button class="ghost sh" type="button">مشاركة</button>' +
+        '<button class="ghost del" type="button">حذف</button>' +
+      '</div>';
+    li.querySelector(".ico").textContent = iconFor(f);
+    li.querySelector(".name").textContent = f.name;
+    li.querySelector(".sub").textContent = fmtBytes(f.size) + " · " + d.toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+    li.querySelector(".pv").onclick = function () { preview(f); };
+    li.querySelector(".mv").onclick = function () { moveFile(f); };
+    li.querySelector(".dl").onclick = function () { download(f); };
+    li.querySelector(".sh").onclick = function (e) { e.stopPropagation(); shareFile(f); };
+    li.querySelector(".del").onclick = function () { remove(f); };
+    list.appendChild(li);
+  });
+  $("empty").hidden = (kids.length + files.length) > 0;
+}
+
+/* ---------- sharing ---------- */
+function overlay(html) {
+  const wrap = document.createElement("div");
+  wrap.className = "modal";
+  wrap.innerHTML = '<div class="modal-card card">' + html + '</div>';
+  document.body.appendChild(wrap);
+  wrap.close = function () { if (wrap.parentNode) document.body.removeChild(wrap); };
+  return wrap;
+}
+function pickPreset(title) {
+  return new Promise(function (resolve) {
+    const w = overlay('<h3></h3><div class="presets"></div><div class="modal-actions"><button class="ghost p-cancel" type="button">إلغاء</button></div>');
+    w.querySelector("h3").textContent = title;
+    const box = w.querySelector(".presets");
+    [["ساعة واحدة", 1], ["٢٤ ساعة", 24], ["٧ أيام", 168], ["بدون انتهاء", 0]].forEach(function (o) {
+      const btn = document.createElement("button");
+      btn.className = "ghost preset";
+      btn.type = "button";
+      btn.style.cssText = "display:block;width:100%;margin:8px 0;padding:11px";
+      btn.textContent = o[0];
+      btn.onclick = function () { w.close(); resolve(o[1]); };
+      box.appendChild(btn);
+    });
+    w.querySelector(".p-cancel").onclick = function () { w.close(); resolve(null); };
+  });
+}
+function copyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function () { toast("اتنسخ"); }, function () { toast(t); });
+  } else { toast(t); }
+}
+async function shareFile(f) {
+  const hours = await pickPreset("مشاركة " + f.name);
+  if (hours === null) return;
+  const r = await sb.rpc("khazna_create_share", { p_file: f.id, p_hours: hours });
+  if (r.error || !r.data || !r.data.length) { console.error(r.error); return toast("مش قادر أعمل رابط مشاركة"); }
+  showShareLink(r.data[0].token, r.data[0].id);
+}
+function showShareLink(token, shareId) {
+  const link = SHARE_BASE + token;
+  const w = overlay('<h3>رابط المشاركة</h3><p class="share-link"></p><p class="hint">أي حد يفتح الرابط يشوف الملف من غير حساب. تقدر تلغيه في أي وقت.</p><div class="modal-actions"><button class="ghost s-revoke" type="button">إلغاء الرابط</button><button class="ghost s-close" type="button">إغلاق</button><button class="primary s-copy" type="button">انسخ الرابط</button></div>');
+  const p = w.querySelector(".share-link");
+  p.textContent = link;
+  p.style.cssText = "direction:ltr;text-align:left;word-break:break-all;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px";
+  w.querySelector(".s-copy").onclick = function () { copyText(link); };
+  w.querySelector(".s-close").onclick = function () { w.close(); };
+  w.querySelector(".s-revoke").onclick = async function () {
+    const r = await sb.rpc("khazna_revoke_share", { p_id: shareId });
+    if (r.error) return toast("مش قادر ألغي الرابط");
+    w.close();
+    toast("الرابط اتلغى، مش هيفتح لحد");
+  };
+}
+$("my-links").onclick = async function () {
+  const r = await sb.rpc("khazna_my_shares");
+  if (r.error) { console.error(r.error); return toast("مش قادر أجيب الروابط"); }
+  const rows = r.data || [];
+  const w = overlay('<h3>روابطي</h3><ul class="shares"></ul><div class="modal-actions"><button class="ghost s-close" type="button">إغلاق</button></div>');
+  const ul = w.querySelector(".shares");
+  ul.style.cssText = "list-style:none;padding:0;margin:0;max-height:60vh;overflow:auto";
+  if (!rows.length) {
+    const li = document.createElement("li");
+    li.className = "hint";
+    li.textContent = "مفيش روابط لسه.";
+    ul.appendChild(li);
+  }
+  rows.forEach(function (s) {
+    const dead = !!s.revoked_at || (s.expires_at && new Date(s.expires_at) < new Date());
+    const li = document.createElement("li");
+    li.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0";
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px";
+    const nm = document.createElement("span");
+    nm.textContent = s.file_name || "ملف";
+    const st = document.createElement("span");
+    st.className = "pill";
+    st.textContent = s.revoked_at ? "ملغي" : (dead ? "منتهي" : "شغال");
+    head.appendChild(nm);
+    head.appendChild(st);
+    li.appendChild(head);
+    const exp = document.createElement("div");
+    exp.className = "hint";
+    exp.style.textAlign = "start";
+    exp.textContent = s.expires_at ? ("بينتهي " + new Date(s.expires_at).toLocaleString("ar-EG")) : "من غير تاريخ انتهاء";
+    li.appendChild(exp);
+    const acts = document.createElement("div");
+    acts.className = "modal-actions";
+    const cp = document.createElement("button");
+    cp.className = "ghost";
+    cp.type = "button";
+    cp.textContent = "انسخ";
+    cp.onclick = function () { copyText(SHARE_BASE + s.token); };
+    acts.appendChild(cp);
+    if (!dead) {
+      const rv = document.createElement("button");
+      rv.className = "ghost";
+      rv.type = "button";
+      rv.textContent = "إلغاء";
+      rv.onclick = async function () {
+        const rr = await sb.rpc("khazna_revoke_share", { p_id: s.id });
+        if (rr.error) return toast("مش قادر ألغي الرابط");
+        li.remove();
+        toast("الرابط اتلغى");
+      };
+      acts.appendChild(rv);
+    }
+    li.appendChild(acts);
+    ul.appendChild(li);
+  });
+  w.querySelector(".s-close").onclick = function () { w.close(); };
+};
+
+async function download(f) {
+  const r = await sb.storage.from(BUCKET).createSignedUrl(f.path, 600);
+  if (r.error || !r.data) return toast("مش قادر أجهز رابط التحميل");
+  const a = document.createElement("a");
+  a.href = r.data.signedUrl;
+  a.download = f.name;
+  a.target = "_blank";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function remove(f) {
+  const ok = await openModal({ title: "حذف ملف", body: "تحذف " + f.name + "؟", okText: "احذف" });
+  if (!ok) return;
+  const e1 = await sb.storage.from(BUCKET).remove([f.path]);
+  if (e1.error) return toast("الحذف فشل: " + e1.error.message);
+  const e2 = await sb.rpc("khazna_delete_file", { p_id: f.id });
+  if (e2.error) toast("اتحذف من التخزين بس السجل لسه");
+  else toast("اتحذف");
+  loadData(); loadUsage();
+}
+
+async function moveFile(f) {
+  const sel = document.createElement("select");
+  sel.style.cssText = "width:100%;padding:12px;border-radius:12px;background:#0e1728;color:#e8eefc;border:1px solid #1e2d47;font:inherit;margin-top:8px";
+  const o0 = document.createElement("option");
+  o0.value = ""; o0.textContent = "بدون مجلد (الرئيسية)";
+  sel.appendChild(o0);
+  folders.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (fo) {
+    const o = document.createElement("option");
+    o.value = fo.id;
+    o.textContent = pathOf(fo.id).map(function (x) { return x.name; }).join(" / ");
+    sel.appendChild(o);
+  });
+  sel.value = f.folder_id || "";
+  $("modal-title").textContent = "نقل " + f.name;
+  $("modal-body").textContent = "اختار المجلد اللي تروح له:";
+  $("modal-body").hidden = false;
+  $("modal-input").hidden = true;
+  $("modal-body").after(sel);
+  $("modal-ok").textContent = "انقل";
+  $("modal-cancel").textContent = "إلغاء";
+  $("modal").classList.remove("hidden");
+  const target = await new Promise(function (resolve) {
+    modalResolve = function (v) { const val = sel.value; sel.remove(); resolve(v === null ? null : val); };
+  });
+  if (target === null) return;
+  const r = await sb.rpc("khazna_move_file", { p_id: f.id, p_folder: target || null });
+  if (r.error) return toast("النقل فشل");
+  toast("اتنقل"); loadData();
+}
+
+async function preview(f) {
+  const r = await sb.storage.from(BUCKET).createSignedUrl(f.path, 600);
+  if (r.error || !r.data) return toast("مش قادر أجهز المعاينة");
+  const url = r.data.signedUrl;
+  const k = kindOf(f);
+  const body = $("vbody");
+  body.innerHTML = "";
+  $("vname").textContent = f.name;
+  $("vdownload").onclick = function () { download(f); };
+
+  if (k === "image") {
+    const img = document.createElement("img");
+    img.src = url; img.alt = f.name;
+    body.appendChild(img);
+  } else if (k === "audio") {
+    const a = document.createElement("audio");
+    a.src = url; a.controls = true;
+    body.appendChild(a);
+  } else if (k === "video") {
+    const v = document.createElement("video");
+    v.src = url; v.controls = true; v.playsInline = true;
+    body.appendChild(v);
+  } else if (k === "pdf") {
+    const fr = document.createElement("iframe");
+    fr.src = url; fr.title = f.name;
+    body.appendChild(fr);
+  } else if (k === "html") {
+    const res = await fetch(url);
+    const html = await res.text();
+    const fr = document.createElement("iframe");
+    fr.setAttribute("sandbox", "");
+    fr.srcdoc = html;
+    body.appendChild(fr);
+  } else if (k === "text") {
+    const res = await fetch(url);
+    const txt = await res.text();
+    const pre = document.createElement("pre");
+    pre.textContent = txt.length > 200000 ? txt.slice(0, 200000) + "\n…" : txt;
+    body.appendChild(pre);
+  } else {
+    const wrap = document.createElement("div");
+    wrap.className = "fallback";
+    wrap.innerHTML = '<div class="big"></div><div class="n"></div><div class="t"></div>';
+    wrap.querySelector(".big").textContent = iconFor(f);
+    wrap.querySelector(".n").textContent = f.name;
+    wrap.querySelector(".t").textContent = fmtBytes(f.size) + " · " + (f.mime || extOf(f.name) || "ملف");
+    body.appendChild(wrap);
+  }
+  $("viewer").classList.remove("hidden");
+}
+$("vclose").onclick = function () { $("viewer").classList.add("hidden"); $("vbody").innerHTML = ""; };
+
+function addUploadRow(file) {
+  const box = $("uploads");
+  box.hidden = false;
+  const row = document.createElement("div");
+  row.className = "up-row";
+  row.innerHTML = '<div class="up-name"><span></span><span class="pct">0%</span></div><div class="up-bar"><div class="up-fill"></div></div>';
+  row.querySelector("span").textContent = file.name;
+  box.appendChild(row);
+  return {
+    pct: function (p) { row.querySelector(".pct").textContent = p + "%"; row.querySelector(".up-fill").style.width = p + "%"; },
+    fail: function (msg) { row.querySelector(".pct").textContent = msg; row.querySelector(".up-fill").style.background = "#f87171"; },
+    done: function () { row.remove(); if (!box.children.length) box.hidden = true; }
+  };
+}
+
+async function uploadOne(file) {
+  const ui = addUploadRow(file);
+  try {
+    if (file.size > MAX_FILE) { ui.fail("أكبر من ٥٠ ميجا"); return false; }
+    const r = await sb.rpc("khazna_begin_upload", {
+      p_name: file.name, p_size: file.size, p_mime: file.type || "application/octet-stream", p_folder: currentFolder
+    });
+    if (r.error) {
+      const m = (r.error.message || "") + " " + (r.error.details || "");
+      if (/quota_exceeded/.test(m)) {
+        ui.fail("مساحتك خلصت");
+        openModal({ title: "مساحتك خلصت", body: "خلّصت الـ٢٠ جيجا المجانية. الخطة المدفوعة بتديك ١٠٠ جيجا.", okText: "تمام" });
+        $("upgrade-btn").hidden = false;
+      } else if (/server_full/.test(m)) {
+        ui.fail("السيرفر مليان");
+        openModal({ title: "السيرفر مليان", body: "المساحة الكلية للسيرفر المجاني اتملت.", okText: "تمام" });
+      } else if (/file_too_large/.test(m)) { ui.fail("أكبر من ٥٠ ميجا"); }
+      else { ui.fail("فشل"); console.error(r.error); }
+      return false;
+    }
+    const rec = Array.isArray(r.data) ? r.data[0] : r.data;
+    ui.pct(30);
+    const up = await sb.storage.from(BUCKET).upload(rec.path, file, {
+      contentType: file.type || "application/octet-stream", upsert: false
+    });
+    if (up.error) {
+      ui.fail("فشل الرفع");
+      await sb.rpc("khazna_delete_file", { p_id: rec.id });
+      console.error(up.error);
+      return false;
+    }
+    ui.pct(90);
+    const fin = await sb.rpc("khazna_finish_upload", { p_id: rec.id });
+    if (fin.error) { ui.fail("فشل التسجيل"); console.error(fin.error); return false; }
+    ui.pct(100); ui.done();
+    return true;
+  } catch (e) { ui.fail("فشل"); console.error(e); return false; }
+}
+
+async function uploadFiles(list) {
+  const arr = Array.from(list || []);
+  if (!arr.length) return;
+  let ok = 0;
+  for (let i = 0; i < arr.length; i++) { if (await uploadOne(arr[i])) ok++; }
+  toast(ok ? "تم رفع " + ok + " ملف" : "مفيش ملف اترفع");
+  loadData(); loadUsage();
+}
+
+$("pick").onclick = function () { $("file-input").click(); };
+$("file-input").onchange = function (e) { uploadFiles(e.target.files); e.target.value = ""; };
+$("refresh").onclick = function () { loadData(); loadUsage(); toast("اتحدّث"); };
+$("upgrade-btn").onclick = function () {
+  openModal({ title: "ترقية للخطة المدفوعة", body: "الخطة المجانية: ٢٠ جيجا. المدفوعة: ١٠٠ جيجا. اطلب الترقية وهنفعّلها على حسابك.", okText: "تمام" });
+};
+$("new-folder").onclick = async function () {
+  const name = await openModal({ title: "مجلد جديد", body: "اسم المجلد:", value: "", okText: "اعمل" });
+  if (!name) return;
+  const r = await sb.rpc("khazna_create_folder", { p_name: name, p_parent: currentFolder });
+  if (r.error) return toast("مش قادر أعمل المجلد");
+  toast("اتعمل"); loadData();
+};
+
+const drop = $("drop");
+["dragenter", "dragover"].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave", "drop"].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop", function (e) {
+  if (e.dataTransfer && e.dataTransfer.files) uploadFiles(e.dataTransfer.files);
+});
+
+async function boot() {
+  const s = await sb.auth.getSession();
+  const session = s.data && s.data.session;
+  if (!session) {
+    $("app-screen").classList.add("hidden");
+    $("auth-screen").classList.remove("hidden");
+    return;
+  }
+  $("user-email").textContent = session.user.email || "";
+  $("auth-screen").classList.add("hidden");
+  $("app-screen").classList.remove("hidden");
+  await loadUsage();
+  await loadData();
+}
+sb.auth.onAuthStateChange(function (ev) {
+  if (ev === "SIGNED_OUT") {
+    $("app-screen").classList.add("hidden");
+    $("auth-screen").classList.remove("hidden");
+  }
+});
+boot();
+</script>
+</body>
+</html>
