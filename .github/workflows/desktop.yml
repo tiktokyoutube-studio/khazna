@@ -4,8 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/desktop.yml'
-      - '1-1-main-v2.js'
-      - '2-1-inject-v3.js'
+      - '1-1-main-v3.js'
+      - '2-1-convert.js'
+      - '3-1-preload.js'
+      - '4-1-inject-v4.js'
       - '3-icon.png'
   workflow_dispatch:
 
@@ -15,6 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +28,28 @@ jobs:
           Invoke-WebRequest -Uri $u -OutFile electron.zip -UseBasicParsing
           Expand-Archive -Path electron.zip -DestinationPath app -Force
 
+      - name: Get the converter (slim build if it is published, full build otherwise)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path conv | Out-Null
+          gh release download ffmpeg-slim --pattern ffmpeg-slim-win64.zip --clobber 2>$null
+          if ($LASTEXITCODE -eq 0 -and (Test-Path ffmpeg-slim-win64.zip)) {
+            "CONVERTER=slim"
+            Expand-Archive -Path ffmpeg-slim-win64.zip -DestinationPath conv -Force
+          } else {
+            "CONVERTER=full"
+            Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile ff-full.zip -UseBasicParsing
+            Expand-Archive -Path ff-full.zip -DestinationPath full -Force
+            $ff = Get-ChildItem full -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+            if (-not $ff) { throw 'ffmpeg.exe missing from the fallback archive' }
+            Copy-Item $ff.FullName conv\ffmpeg.exe
+          }
+          $e = Get-ChildItem conv -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $e) { throw 'no ffmpeg.exe for the converter' }
+          "FFMPEG_BYTES=" + $e.Length
+
       - name: Assemble Khazna
         shell: pwsh
         run: |
@@ -33,20 +58,50 @@ jobs:
           Rename-Item "$root\electron.exe" 'Khazna.exe'
           Get-ChildItem "$root\locales" -Filter *.pak | Where-Object { $_.Name -ne 'en-US.pak' -and $_.Name -ne 'ar.pak' } | Remove-Item
           New-Item -ItemType Directory -Force -Path "$root\resources\app\assets" | Out-Null
-          Copy-Item '1-1-main-v2.js' "$root\resources\app\main.js"
-          Copy-Item '2-1-inject-v3.js' "$root\resources\app\assets\inject.js"
+          Copy-Item '1-1-main-v3.js' "$root\resources\app\main.js"
+          Copy-Item '2-1-convert.js' "$root\resources\app\convert.js"
+          Copy-Item '3-1-preload.js' "$root\resources\app\preload.js"
+          Copy-Item '4-1-inject-v4.js' "$root\resources\app\assets\inject.js"
           Copy-Item '3-icon.png' "$root\resources\app\assets\icon.png"
-          $pkg = '{"name":"khazna-desktop","productName":"Khazna","version":"1.0.2","main":"main.js"}'
+          $ff = Get-ChildItem conv -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $ff.FullName "$root\resources\app\assets\ffmpeg.exe"
+          $pkg = '{"name":"khazna-desktop","productName":"Khazna","version":"1.0.3","main":"main.js"}'
           Set-Content -Path "$root\resources\app\package.json" -Value $pkg -Encoding ascii -NoNewline
-          Test-Path "$root\Khazna.exe"
-          Get-Item "$root\resources\app\main.js","$root\resources\app\assets\inject.js" | Select-Object Name,Length
+          Get-Item "$root\resources\app\main.js","$root\resources\app\convert.js","$root\resources\app\preload.js","$root\resources\app\assets\inject.js","$root\resources\app\assets\ffmpeg.exe" | Select-Object Name,Length
           Rename-Item $root 'Khazna'
+
+      - name: Check the bundled converter on Windows
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'Khazna\resources\app\assets\ffmpeg.exe'
+          $lines = @()
+          $lines += "exe_bytes=" + (Get-Item $exe).Length
+          $lines += (& $exe -version 2>&1 | Select-Object -First 1)
+          & $exe -hide_banner -encoders 2>&1 | Out-File -Encoding utf8 encoders.txt
+          & $exe -hide_banner -decoders 2>&1 | Out-File -Encoding utf8 decoders.txt
+          & $exe -hide_banner -demuxers 2>&1 | Out-File -Encoding utf8 demuxers.txt
+          & $exe -hide_banner -muxers 2>&1 | Out-File -Encoding utf8 muxers.txt
+          $lines += "h264_encoders=" + (((Select-String -Path encoders.txt -Pattern 'h264_qsv|h264_nvenc|h264_amf|libx264').Line -replace '\s+',' ') -join ' | ')
+          foreach ($c in 'hevc','vc1','wmv3','wmv2','mpeg4','mpeg2video','msmpeg4v3','h263','flv','mjpeg','vp8','vp9','av1','flac','alac','mp3','aac','ac3','eac3','wmav1','wmav2','wmapro','ape','wavpack','tta','vorbis','opus','amrnb','amrwb','truehd','dts','pcm_s16le','pcm_s24le','pcm_s32le','pcm_f32le','pcm_alaw','pcm_mulaw','adpcm_ima_wav','adpcm_ms') {
+            $hit = Select-String -Path decoders.txt -Pattern ('\s' + [regex]::Escape($c) + '\s') -Quiet
+            $lines += "decoder $c=" + $(if ($hit) { 'yes' } else { 'NO' })
+          }
+          foreach ($d in 'mov','matroska','avi','asf','flac','ogg','wav','aiff','amr','ape','wv','mp3','aac','ac3','mpegts','flv') {
+            $hit = Select-String -Path demuxers.txt -Pattern ('\s' + [regex]::Escape($d) + '\s') -Quiet
+            $lines += "demuxer $d=" + $(if ($hit) { 'yes' } else { 'NO' })
+          }
+          foreach ($m in 'mp4','matroska','wav','flac','mp3','ogg','adts') {
+            $hit = Select-String -Path muxers.txt -Pattern ('\s' + [regex]::Escape($m) + '\s') -Quiet
+            $lines += "muxer $m=" + $(if ($hit) { 'yes' } else { 'NO' })
+          }
+          $lines | Out-File -Encoding utf8 converter-report.txt
+          Get-Content converter-report.txt
 
       - name: Zip the build
         shell: pwsh
         run: |
-          Compress-Archive -Path Khazna -DestinationPath khazna-desktop-1.0.2-win64.zip -CompressionLevel Optimal
-          $f = Get-Item khazna-desktop-1.0.2-win64.zip
+          Compress-Archive -Path Khazna -DestinationPath khazna-desktop-1.0.3-win64.zip -CompressionLevel Optimal
+          $f = Get-Item khazna-desktop-1.0.3-win64.zip
           "SIZE=" + $f.Length
           "SHA256=" + (Get-FileHash $f.FullName -Algorithm SHA256).Hash
 
@@ -55,9 +110,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view desktop-v1.0.2 2>$null
+          gh release view desktop-v1.0.3 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create desktop-v1.0.2 --title "Khazna Desktop 1.0.2 (Windows x64)" --notes "Windows desktop build of Khazna. Unzip and run Khazna.exe. Unsigned, so Windows may show SmartScreen: More info, then Run anyway. New in 1.0.2: video starts in the page the app already has (no fresh frame per file), the player names the real format and never leaves a black screen when this machine cannot decode a file, and تحميل asks where to save and starts immediately." --prerelease
+            gh release create desktop-v1.0.3 --title "Khazna Desktop 1.0.3 (Windows x64)" --notes "Windows desktop build of Khazna. Unzip and run Khazna.exe. Unsigned, so Windows may show SmartScreen: More info, then Run anyway. New in 1.0.3: a video this machine cannot play is converted on the device and then plays; the converted copy is kept so the next open is instant, and nothing is uploaded. converter-report.txt lists the codecs compiled into the bundled converter." --prerelease
           }
-          gh release upload desktop-v1.0.2 khazna-desktop-1.0.2-win64.zip --clobber
-          gh release view desktop-v1.0.2 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " " + .url'
+          gh release upload desktop-v1.0.3 khazna-desktop-1.0.3-win64.zip converter-report.txt --clobber
+          gh release view desktop-v1.0.3 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " " + .url'
